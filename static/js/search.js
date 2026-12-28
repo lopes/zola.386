@@ -67,7 +67,9 @@ function debounce(func, wait) {
     }
   
     if (weighted.length === 0) {
-      return body;
+      var fallback = document.createDocumentFragment();
+      fallback.appendChild(document.createTextNode(body));
+      return fallback;
     }
   
     var windowWeights = [];
@@ -98,36 +100,62 @@ function debounce(func, wait) {
       }
     }
   
-    var teaser = [];
+    var teaser = document.createDocumentFragment();
     var startIndex = weighted[maxSumIndex][2];
     for (var i = maxSumIndex; i < maxSumIndex + windowSize; i++) {
       var word = weighted[i];
       if (startIndex < word[2]) {
         // missing text from index to start of `word`
-        teaser.push(body.substring(startIndex, word[2]));
+        teaser.appendChild(document.createTextNode(body.substring(startIndex, word[2])));
         startIndex = word[2];
       }
-  
-      // add <em/> around search terms
-      if (word[1] === TERM_WEIGHT) {
-        teaser.push("<b>");
-      }
+
       startIndex = word[2] + word[0].length;
-      teaser.push(body.substring(word[2], startIndex));
-  
+      var wordText = body.substring(word[2], startIndex);
       if (word[1] === TERM_WEIGHT) {
-        teaser.push("</b>");
+        var bold = document.createElement("b");
+        bold.textContent = wordText;
+        teaser.appendChild(bold);
+      } else {
+        teaser.appendChild(document.createTextNode(wordText));
       }
     }
-    teaser.push("…");
-    return teaser.join("");
+    teaser.appendChild(document.createTextNode("…"));
+    return teaser;
   }
-  
+
+  function safeHref(url) {
+    if (typeof url !== "string" || url.trim() === "") {
+      return null;
+    }
+    try {
+      var parsed = new URL(url, window.location.href);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.href;
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
   function formatSearchResultItem(item, terms) {
-    return '<div class="search-results__item">'
-    + `<a href="${item.ref}">${item.doc.title}</a>`
-    + `<div>${makeTeaser(item.doc.body, terms)}</div>`
-    + '</div>';
+    var container = document.createElement("div");
+    container.className = "search-results__item";
+
+    var link = document.createElement("a");
+    var href = safeHref(item.ref);
+    if (href !== null) {
+      link.setAttribute("href", href);
+    }
+    link.textContent = item.doc.title;
+    container.appendChild(link);
+
+    var teaserContainer = document.createElement("div");
+    teaserContainer.appendChild(makeTeaser(item.doc.body, terms));
+    container.appendChild(teaserContainer);
+
+    return container;
   }
   
   function initSearch() {
@@ -152,7 +180,7 @@ function debounce(func, wait) {
         return;
       }
       $searchResults.style.display = term === "" ? "none" : "block";
-      $searchResultsItems.innerHTML = "";
+      $searchResultsItems.textContent = "";
       if (term === "") {
         return;
       }
@@ -166,7 +194,7 @@ function debounce(func, wait) {
       currentTerm = term;
       for (var i = 0; i < Math.min(results.length, MAX_ITEMS); i++) {
         var item = document.createElement("li");
-        item.innerHTML = formatSearchResultItem(results[i], term.split(" "));
+        item.appendChild(formatSearchResultItem(results[i], term.split(" ")));
         $searchResultsItems.appendChild(item);
       }
     }, 150));

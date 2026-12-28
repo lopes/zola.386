@@ -57,7 +57,8 @@ $(function(){
     bar.id = "bar386";
     cursor.id = "cursor386";
 
-    cursor.innerHTML = bar.innerHTML = '&#9604;';
+    cursor.textContent = '\u2584';
+    bar.textContent = '\u2584';
 
     // only inject the wrap if the pass is 0
     if(pass === 0) {
